@@ -1,0 +1,30 @@
+# Read-only telemetry access for the Morning Board dashboard (ns home).
+# The ServiceAccount `dashboard` itself is created by the app-template chart
+# (serviceAccount.create/name); the cluster-scoped objects live here.
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: dashboard-read
+rules:
+  # cluster-scoped: nodes, events
+  - apiGroups: [""]
+    resources: ["nodes", "pods", "events"]
+    verbs: ["get", "list"]
+  # namespaced (effective within the `home` binding below): workloads
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: dashboard-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: dashboard-read
+subjects:
+  - kind: ServiceAccount
+    name: dashboard
+    namespace: home

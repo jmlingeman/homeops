@@ -12,3 +12,4 @@ resources:
   - ./joplin/ks.yaml
   - ./meshchatx/ks.yaml
   - ./affine/ks.yaml
+  - ./dashboard/ks.yaml

@@ -1,0 +1,132 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2beta2
+kind: HelmRelease
+metadata:
+  name: &app dashboard
+  namespace: home
+spec:
+  interval: 15m
+  # Suspended until docker.io/jesseisageek/dashboard:v1.0.0 is built & pushed
+  # (M0 scaffold + M1 image, scripts/build-image.sh v1.0.0). Unsuspend after the
+  # first image ships: flux unsuspend hr dashboard -n home
+  suspend: true
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s.github.io/helm-charts/
+      chart: app-template
+      version: 2.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  maxHistory: 2
+  install:
+    createNamespace: true
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  uninstall:
+    keepHistory: false
+  values:
+    controllers:
+      main:
+        annotations:
+          reloader.stakater.com/auto: "true"
+
+        containers:
+          main:
+            image:
+              repository: docker.io/jesseisageek/dashboard
+              tag: v1.0.0
+            env:
+              TZ: ${TIMEZONE}
+              PUID: 1000
+              PGID: 1000
+              PORT: &port 8787
+              DASH_CONFIG: /config/config.yaml
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  periodSeconds: 5
+                  failureThreshold: 30
+
+    serviceAccount:
+      create: true
+      name: dashboard
+
+    service:
+      main:
+        ports:
+          http:
+            port: *port
+
+    ingress:
+      main:
+        enabled: true
+        className: internal
+        hosts:
+          - host: &host "dashboard.${SECRET_DOMAIN}"
+            paths:
+              - path: /
+                pathType: Prefix
+                service:
+                  name: main
+                  port: http
+        tls:
+          - hosts:
+              - *host
+
+    podSecurityContext:
+      supplementalGroups:
+        - 1000
+
+    # app-template 2.4.0: mount path/readOnly come from globalMounts entries;
+    # item-level mountPath is not consumed by the chart (defaults to /<name>).
+    persistence:
+      config:
+        enabled: true
+        type: configMap
+        name: dashboard-config
+        items:
+          - key: config.yaml
+            path: config.yaml
+        globalMounts:
+          - path: /config
+            readOnly: true
+
+      data:
+        enabled: true
+        storageClass: longhorn
+        size: 1Gi
+        retain: true
+        accessMode: "ReadWriteOnce"
+        globalMounts:
+          - path: /data
+
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
