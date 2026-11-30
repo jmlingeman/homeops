@@ -21,7 +21,12 @@
 #
 #   ip-masq-agent recreates CILIUM_POST_nat without the VIP exclusion on
 #   agent restart / config change; this DaemonSet runs on every node and
-#   rebuilds the chain (parsing CIDR/snat target from the existing rules).
+#   rebuilds the chain. It prefers the CIDR/SNAT target parsed from the
+#   existing rules, but if the base rule is entirely absent (e.g. right
+#   after a node reboot, before Cilium's host masquerade sync has run) it
+#   SYNTHESIZES the rule from known constants (podCIDR 10.42.0.0/16 + the
+#   node's primary IP via `ip route`), so a cold reboot self-heals within
+#   one ~5s tick instead of leaving pod->external egress black-holed.
 #
 # NOTE: the wg-easy image is reused only because it is already present on
 # both nodes and contains nftables + shell; it is idle in this workload.
@@ -61,6 +66,16 @@ spec:
                 LIST=$(nft -a list chain ip nat CILIUM_POST_nat 2>/dev/null) || return 0
                 CIDR=$(printf '%s\n' "$LIST" | grep 'masquerade' | grep -o 'ip saddr [0-9./]*' | head -1 | awk '{print $3}')
                 GW=$(printf '%s\n' "$LIST" | grep 'snat to' | grep -o 'snat to [0-9.]*' | head -1 | awk '{print $3}')
+                # If the base rule is absent (e.g. straight after a node reboot,
+                # before Cilium's host masquerade sync has run), the parses above
+                # come back empty and a repair-only guard would no-op, leaving
+                # pod->external egress un-NATed and black-holed. Fall back to
+                # known constants so the guard can SYNTHESIZE the rule from
+                # scratch and self-heal within one ~5s tick: the pod CIDR is a
+                # stable cluster constant, and the SNAT target is the node's own
+                # primary IP (the source it uses to reach the internet).
+                CIDR=${CIDR:-10.42.0.0/16}
+                [ -n "${GW:-}" ] || GW=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -oE 'src [0-9.]+' | awk '{print $2}' | head -1)
                 # Healthy = a masquerade rule for the pod CIDR that EXCLUDES the
                 # LBIPAM VIPs (pod-src must survive to the wire for the peer
                 # node's BPF LB DNAT). The mark-return rule alone is not enough:
@@ -79,7 +94,7 @@ spec:
                 nft delete chain ip nat CILIUM_POST_nat 2>/dev/null
                 nft add chain ip nat CILIUM_POST_nat 2>/dev/null || return 0
                 nft add rule ip nat CILIUM_POST_nat 'meta mark & 0x00000e00 == 0x00000a00 return' 2>/dev/null
-                [ -n "${CIDR:-}" ] && nft add rule ip nat CILIUM_POST_nat "oifname != \"cilium_*\" ip saddr ${CIDR} ip daddr != 10.42.0.0/16 ip daddr != ${VIPSET} masquerade" 2>/dev/null
+                nft add rule ip nat CILIUM_POST_nat "oifname != \"cilium_*\" ip saddr ${CIDR} ip daddr != 10.42.0.0/16 ip daddr != ${VIPSET} masquerade" 2>/dev/null
                 [ -n "${GW:-}" ] && nft add rule ip nat CILIUM_POST_nat "oifname \"lxc*\" ip saddr 127.0.0.1 snat to ${GW}" 2>/dev/null
                 nft add rule ip nat POSTROUTING jump CILIUM_POST_nat 2>/dev/null
                 echo "cilium-nat-skip-guard: rebuilt CILIUM_POST_nat (cidr=${CIDR:-?} snat=${GW:-?})"
