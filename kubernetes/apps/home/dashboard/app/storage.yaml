@@ -1,0 +1,36 @@
+# NAS-backed /data for the Morning Board (reminders.md, calendar.md).
+# The user edits these files on the TrueNAS share; the app re-reads them
+# per fetch cycle. Static PV: the export lives at
+#   trueNAS (192.168.1.30):/mnt/pool2/dashboard  (TrueNAS NFS share id 14, rw)
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: dashboard-data-nas
+  labels:
+    app.kubernetes.io/name: dashboard
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: 192.168.1.30
+    path: /mnt/pool2/dashboard
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dashboard-data-nas
+  namespace: home
+  labels:
+    app.kubernetes.io/name: dashboard
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 1Gi
+  volumeName: dashboard-data-nas

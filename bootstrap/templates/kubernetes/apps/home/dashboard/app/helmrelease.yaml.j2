@@ -113,12 +113,13 @@ spec:
           - path: /config
             readOnly: true
 
+      # /data lives on the TrueNAS share (pool2/dashboard) via a static NFS PV
+      # (storage.yaml): reminders/calendar are user-edited on the NAS.
       data:
         enabled: true
-        storageClass: longhorn
-        size: 1Gi
-        retain: true
-        accessMode: "ReadWriteOnce"
+        type: existingClaim
+        existingClaim: dashboard-data-nas
+        accessMode: "ReadWriteMany"
         globalMounts:
           - path: /data
 
@@ -130,15 +131,4 @@ spec:
         cpu: 500m
         memory: 256Mi
 
-    extraVolumes:
-      - name: secrets
-        secret:
-          secretName: dashboard-secrets
-          items:
-            - key: OMPWEB_CA
-              path: ompweb-ca.pem
 
-    extraVolumeMounts:
-      - name: secrets
-        mountPath: /secrets
-        readOnly: true
