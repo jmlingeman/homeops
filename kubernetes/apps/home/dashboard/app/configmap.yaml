@@ -16,6 +16,9 @@ data:
     version: 1
     weather:
       zip: "11103"
+      # Open-Meteo zip geocoding is broken for US zips (empty 200 body); pin coords
+      lat: 40.7685
+      lon: -73.9227
     cluster:
       namespaces: [home]
     llm:
