@@ -63,7 +63,10 @@ spec:
               set -u
               VIPSET="{ 192.168.1.23, 192.168.1.24, 192.168.1.25, 192.168.1.26 }"
               fix() {
-                LIST=$(nft -a list chain ip nat CILIUM_POST_nat 2>/dev/null) || return 0
+                # Tolerate a missing chain (right after a node boot, before Cilium
+                # programs it): an empty listing drives the from-constants
+                # synthesis path below instead of bailing out.
+                LIST=$(nft -a list chain ip nat CILIUM_POST_nat 2>/dev/null)
                 CIDR=$(printf '%s\n' "$LIST" | grep 'masquerade' | grep -o 'ip saddr [0-9./]*' | head -1 | awk '{print $3}')
                 GW=$(printf '%s\n' "$LIST" | grep 'snat to' | grep -o 'snat to [0-9.]*' | head -1 | awk '{print $3}')
                 # If the base rule is absent (e.g. straight after a node reboot,
