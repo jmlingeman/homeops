@@ -1,7 +1,6 @@
 # Morning Board configuration (frozen contract: docs/implementation.html §config).
-# M1 sources only: weather, cluster, llm — omitted sections render as
-# "not configured" panels; transit/ompweb/nas/plex/reminders/calendar arrive
-# with M2 along with the dashboard-secrets wiring.
+# All M1+M2 sources enabled. Secrets are injected as env vars from the
+# dashboard-secrets Secret — they never appear in this file.
 # Mounted read-only at /config/config.yaml (DASH_CONFIG points the app there).
 ---
 apiVersion: v1
@@ -23,3 +22,28 @@ data:
       namespaces: [home]
     llm:
       url: "http://192.168.1.127:8080"
+    transit:
+      stops:
+        - id: R03
+          name: "Astoria Blvd (N/W)"
+          routes: [N, W, M, R]
+      arrivalsPerPlatform: 3
+      alerts:
+        routes: [N, W, M, R]
+        stops: [R03]
+    ompweb:
+      url: "https://192.168.1.127:8443"
+      passwordSecret: OMPWEB_PASSWORD
+      caFile: /secrets/ompweb-ca.pem
+    nas:
+      url: "https://192.168.1.30"
+      trustSelfSigned: true
+      apiKeySecret: TRUENAS_API_KEY
+    plex:
+      url: "http://192.168.1.211:32400"
+      tokenSecret: PLEX_TOKEN
+    reminders:
+      path: /data/reminders.md
+    calendar:
+      source: local-file
+      path: /data/calendar.md
