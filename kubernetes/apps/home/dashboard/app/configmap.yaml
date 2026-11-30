@@ -27,6 +27,10 @@ data:
         - id: R03
           name: "Astoria Blvd (N/W)"
           routes: [N, W, M, R]
+          platformLabels:
+            R03N: "toward Astoria-Ditmars"
+            R03S: "toward Manhattan"
+
       arrivalsPerPlatform: 3
       alerts:
         routes: [N, W, M, R]
