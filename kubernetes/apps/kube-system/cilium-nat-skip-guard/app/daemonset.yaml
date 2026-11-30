@@ -77,8 +77,15 @@ spec:
                 # scratch and self-heal within one ~5s tick: the pod CIDR is a
                 # stable cluster constant, and the SNAT target is the node's own
                 # primary IP (the source it uses to reach the internet).
-                CIDR=${CIDR:-10.42.0.0/16}
-                [ -n "${GW:-}" ] || GW=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -oE 'src [0-9.]+' | awk '{print $2}' | head -1)
+                # NOTE: every variable below is referenced in BARE form ($VAR),
+                # never in brace form. This cluster's Flux apply path runs
+                # dollar-brace substitution over manifest strings and silently
+                # empties brace-form refs inside the command, while leaving bare
+                # $VAR untouched. That is why the nft rules below stay well
+                # formed. Do NOT "tidy" these back to brace form, or the rules
+                # silently break (see incident 2026-11-30).
+                [ -n "$CIDR" ] || CIDR=10.42.0.0/16
+                [ -n "$GW" ] || GW=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -oE 'src [0-9.]+' | awk '{print $2}' | head -1)
                 # Healthy = a masquerade rule for the pod CIDR that EXCLUDES the
                 # LBIPAM VIPs (pod-src must survive to the wire for the peer
                 # node's BPF LB DNAT). The mark-return rule alone is not enough:
@@ -97,10 +104,10 @@ spec:
                 nft delete chain ip nat CILIUM_POST_nat 2>/dev/null
                 nft add chain ip nat CILIUM_POST_nat 2>/dev/null || return 0
                 nft add rule ip nat CILIUM_POST_nat 'meta mark & 0x00000e00 == 0x00000a00 return' 2>/dev/null
-                nft add rule ip nat CILIUM_POST_nat "oifname != \"cilium_*\" ip saddr ${CIDR} ip daddr != 10.42.0.0/16 ip daddr != ${VIPSET} masquerade" 2>/dev/null
-                [ -n "${GW:-}" ] && nft add rule ip nat CILIUM_POST_nat "oifname \"lxc*\" ip saddr 127.0.0.1 snat to ${GW}" 2>/dev/null
+                nft add rule ip nat CILIUM_POST_nat "oifname != \"cilium_*\" ip saddr $CIDR ip daddr != 10.42.0.0/16 ip daddr != $VIPSET masquerade" 2>/dev/null
+                [ -n "$GW" ] && nft add rule ip nat CILIUM_POST_nat "oifname \"lxc*\" ip saddr 127.0.0.1 snat to $GW" 2>/dev/null
                 nft add rule ip nat POSTROUTING jump CILIUM_POST_nat 2>/dev/null
-                echo "cilium-nat-skip-guard: rebuilt CILIUM_POST_nat (cidr=${CIDR:-?} snat=${GW:-?})"
+                echo "cilium-nat-skip-guard: rebuilt CILIUM_POST_nat (cidr=$CIDR snat=$GW)"
               }
               while :; do
                 fix
