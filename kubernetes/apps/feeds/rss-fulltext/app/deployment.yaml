@@ -21,6 +21,8 @@ spec:
           image: smidget2k4/rss-fulltext:v6
           imagePullPolicy: IfNotPresent
           env:
+            # reddit cookies intentionally disabled: automated logged-in traffic
+            # re-triggers reddit network blocks; restore after egress-proxy fix
             - name: ARTICLE_COOKIES
               valueFrom:
                 secretKeyRef:

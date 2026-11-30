@@ -1,0 +1,22 @@
+# Morning Board configuration (frozen contract: docs/implementation.html §config).
+# M1 sources only: weather, cluster, llm — omitted sections render as
+# "not configured" panels; transit/ompweb/nas/plex/reminders/calendar arrive
+# with M2 along with the dashboard-secrets wiring.
+# Mounted read-only at /config/config.yaml (DASH_CONFIG points the app there).
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-config
+  namespace: home
+  labels:
+    app.kubernetes.io/name: dashboard
+data:
+  config.yaml: |
+    version: 1
+    weather:
+      zip: "11103"
+    cluster:
+      namespaces: [home]
+    llm:
+      url: "http://192.168.1.127:8080"

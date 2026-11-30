@@ -1,0 +1,115 @@
+---
+# cilium-nat-skip-guard
+#
+# WHY THIS EXISTS (incident 2026-11-25/27):
+#   The offsite WireGuard VPN (wg-easy) forwards tunnel-client traffic out
+#   through the pod's netns with the pod's IP as source. If the HOST
+#   re-masquerades that source to the node IP (e.g. 192.168.1.20), the peer
+#   node's Cilium treats the packet as trusted inter-node traffic and skips
+#   LoadBalancer DNAT for the in-tunnel DNS VIP (192.168.1.23): replies are
+#   blackholed and offsite clients' DNS/external sites die while direct-IP
+#   LAN access keeps working.
+#
+#   Two skip mechanisms were tried; only the second one is reliable:
+#     1. fwmark (0x00000a00) + mark-return rule in CILIUM_POST_nat — FAILED:
+#        Cilium's BPF rewrites skb->mark between the pod netns and the host
+#        nft tables, so the mark never survives to the nat chain.
+#     2. daddr exclusion — the CILIUM_POST_nat masquerade rule must NOT
+#        match the LBIPAM VIPs: `ip daddr != { .23, .24, .25, .26 }`.
+#        Needs no marks and is immune to BPF and to agent chain rebuilds
+#        (that's what this DaemonSet re-applies within ~5s).
+#
+#   ip-masq-agent recreates CILIUM_POST_nat without the VIP exclusion on
+#   agent restart / config change; this DaemonSet runs on every node and
+#   rebuilds the chain. It prefers the CIDR/SNAT target parsed from the
+#   existing rules, but if the base rule is entirely absent (e.g. right
+#   after a node reboot, before Cilium's host masquerade sync has run) it
+#   SYNTHESIZES the rule from known constants (podCIDR 10.42.0.0/16 + the
+#   node's primary IP via `ip route`), so a cold reboot self-heals within
+#   one ~5s tick instead of leaving pod->external egress black-holed.
+#
+# NOTE: the wg-easy image is reused only because it is already present on
+# both nodes and contains nftables + shell; it is idle in this workload.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: cilium-nat-skip-guard
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cilium-nat-skip-guard
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cilium-nat-skip-guard
+    spec:
+      hostNetwork: true
+      priorityClassName: system-node-critical
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: guard
+          image: ghcr.io/wg-easy/wg-easy:15.4.0@sha256:0e7bc9d34e86ddcaa92bc700d4d7dc9b33291dbc07ac8d13382f7c2095f949ec
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+            capabilities:
+              add: ["NET_ADMIN"]
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -u
+              VIPSET="{ 192.168.1.23, 192.168.1.24, 192.168.1.25, 192.168.1.26 }"
+              fix() {
+                # Tolerate a missing chain (right after a node boot, before Cilium
+                # programs it): an empty listing drives the from-constants
+                # synthesis path below instead of bailing out.
+                LIST=$(nft -a list chain ip nat CILIUM_POST_nat 2>/dev/null)
+                CIDR=$(printf '%s\n' "$LIST" | grep 'masquerade' | grep -o 'ip saddr [0-9./]*' | head -1 | awk '{print $3}')
+                GW=$(printf '%s\n' "$LIST" | grep 'snat to' | grep -o 'snat to [0-9.]*' | head -1 | awk '{print $3}')
+                # If the base rule is absent (e.g. straight after a node reboot,
+                # before Cilium's host masquerade sync has run), the parses above
+                # come back empty and a repair-only guard would no-op, leaving
+                # pod->external egress un-NATed and black-holed. Fall back to
+                # known constants so the guard can SYNTHESIZE the rule from
+                # scratch and self-heal within one ~5s tick: the pod CIDR is a
+                # stable cluster constant, and the SNAT target is the node's own
+                # primary IP (the source it uses to reach the internet).
+                # NOTE: every variable below is referenced in BARE form ($VAR),
+                # never in brace form. This cluster's Flux apply path runs
+                # dollar-brace substitution over manifest strings and silently
+                # empties brace-form refs inside the command, while leaving bare
+                # $VAR untouched. That is why the nft rules below stay well
+                # formed. Do NOT "tidy" these back to brace form, or the rules
+                # silently break (see incident 2026-11-30).
+                [ -n "$CIDR" ] || CIDR=10.42.0.0/16
+                [ -n "$GW" ] || GW=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -oE 'src [0-9.]+' | awk '{print $2}' | head -1)
+                # Healthy = a masquerade rule for the pod CIDR that EXCLUDES the
+                # LBIPAM VIPs (pod-src must survive to the wire for the peer
+                # node's BPF LB DNAT). The mark-return rule alone is not enough:
+                # Cilium's BPF rewrites skb->mark between the pod netns and the
+                # host's nft tables, so the mark-based skip silently fails.
+                if printf '%s\n' "$LIST" | grep 'masquerade' | grep -q '192.168.1.23'; then
+                  return 0
+                fi
+                echo "cilium-nat-skip-guard: CILIUM_POST_nat masq rule lacks VIP exclusion, rebuilding"
+                for h in $(nft -a list chain ip nat POSTROUTING 2>/dev/null | grep 'jump CILIUM_POST_nat' | grep -o 'handle [0-9]*' | awk '{print $2}'); do
+                  nft delete rule ip nat POSTROUTING handle "$h" 2>/dev/null
+                done
+                for h in $(nft -a list chain ip nat CILIUM_POST_nat 2>/dev/null | grep -o 'handle [0-9]*' | awk '{print $2}'); do
+                  nft delete rule ip nat CILIUM_POST_nat handle "$h" 2>/dev/null
+                done
+                nft delete chain ip nat CILIUM_POST_nat 2>/dev/null
+                nft add chain ip nat CILIUM_POST_nat 2>/dev/null || return 0
+                nft add rule ip nat CILIUM_POST_nat 'meta mark & 0x00000e00 == 0x00000a00 return' 2>/dev/null
+                nft add rule ip nat CILIUM_POST_nat "oifname != \"cilium_*\" ip saddr $CIDR ip daddr != 10.42.0.0/16 ip daddr != $VIPSET masquerade" 2>/dev/null
+                [ -n "$GW" ] && nft add rule ip nat CILIUM_POST_nat "oifname \"lxc*\" ip saddr 127.0.0.1 snat to $GW" 2>/dev/null
+                nft add rule ip nat POSTROUTING jump CILIUM_POST_nat 2>/dev/null
+                echo "cilium-nat-skip-guard: rebuilt CILIUM_POST_nat (cidr=$CIDR snat=$GW)"
+              }
+              while :; do
+                fix
+                sleep 5
+              done
