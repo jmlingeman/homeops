@@ -40,6 +40,39 @@ spec:
       enabled: true
       zones:
         - "${SECRET_DOMAIN}"
+    # The zone has no record for the APEX itself: the k8s_gateway plugin only
+    # answers names backed by an Ingress or LB Service, so the apex fell
+    # through to upstream (Cloudflare), which never forwards TCP 22 ->
+    # `ssh jesseisageek.com` was unreachable for every split-DNS client (LAN
+    # and offsite-over-tunnel alike) even though the target's sshd was fine.
+    # These template blocks sit AFTER k8s_gateway but BEFORE `forward` in the
+    # chain, so they catch the apex before the upstream fallback. A answers
+    # with the kube-controller host IP (sshd running, workstation keys
+    # authorized); AAAA returns an empty NOERROR so clients stop chasing
+    # Cloudflare's v6 anycast. All other names keep their existing behavior.
+    extraZonePlugins:
+      - name: log
+      - name: errors
+      - name: health
+        configBlock: |-
+          lameduck 5s
+      - name: ready
+      - name: prometheus
+        parameters: 0.0.0.0:9153
+      - name: template
+        parameters: "IN A ${SECRET_DOMAIN}"
+        configBlock: |-
+          match ^${SECRET_DOMAIN}\.$
+          answer "{{ .Name }} 1 IN A 192.168.1.20"
+      - name: template
+        parameters: "IN AAAA ${SECRET_DOMAIN}"
+        configBlock: |-
+          match ^${SECRET_DOMAIN}\.$
+      - name: forward
+        parameters: . /etc/resolv.conf
+      - name: loop
+      - name: reload
+      - name: loadbalance
     image:
       # The upstream image was deleted from quay.io (discovered 2026-10-04;
       # the project has been dormant since 2025-07). This is a rebuild from
