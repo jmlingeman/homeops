@@ -50,6 +50,11 @@ spec:
     # with the kube-controller host IP (sshd running, workstation keys
     # authorized); AAAA returns an empty NOERROR so clients stop chasing
     # Cloudflare's v6 anycast. All other names keep their existing behavior.
+    # The `fallthrough` lines are REQUIRED: without them CoreDNS's template
+    # plugin answers SERVFAIL for any in-zone name that fails the anchored
+    # match (CoreDNS 1.11 ServeDNS: no regex hit + no fallthrough =>
+    # RcodeServerFailure), which would break every subdomain the
+    # k8s_gateway plugin passes through (unknown/missing ingress hosts).
     extraZonePlugins:
       - name: log
       - name: errors
@@ -64,10 +69,12 @@ spec:
         configBlock: |-
           match ^${SECRET_DOMAIN}\.$
           answer "{{ .Name }} 1 IN A 192.168.1.20"
+          fallthrough
       - name: template
         parameters: "IN AAAA ${SECRET_DOMAIN}"
         configBlock: |-
           match ^${SECRET_DOMAIN}\.$
+          fallthrough
       - name: forward
         parameters: . /etc/resolv.conf
       - name: loop
