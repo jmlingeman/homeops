@@ -1,13 +1,14 @@
 # frontend
 
 The "puus" suite — small self-hosted privacy frontends, all app-template, all on
-port 3000 unless noted. **All eight use `className: external`** → they are
+port 3000 unless noted. **All nine use `className: external`** → they are
 publicly reachable through Cloudflare with **no authentication**. Treat this
 namespace as "public, no-auth by design" (or lock them down).
 
 | App | Image | Notes |
 |-----|-------|-------|
 | breezewiki | `quay.io/pussthecatorg/breezewiki:latest` | Personal markdown wiki (SQLite). Config via `breezewiki-config` ConfigMap → `/app/config.ini`. ⚠ checked-in `config.ini` says `port=10416` (stale; service/probe use 3000). |
+| kittygram | `docker.io/smidget2k4/kittygram:sha-c0f0ec5` | Private Instagram frontend (Lua/lapis on openresty). Custom image built from `codeberg.org/irelephant/kittygram` @ c0f0ec5 (2026-12-06); port 8080 (non-root, runs as `nobody` 65534). Single Deployment with a `valkey` 9.1 cache sidecar (emptyDir, no persistence). Probes on `/api/status` (unauthenticated; reports redis + ratelimit state). `RESOLVER=10.43.0.10` so lua sockets reach Instagram; `SECRET` SOPS-encrypted. User pages live at `/<username>` (e.g. `/instagram`) — `/u/<name>` is **not** a route here. |
 | librarian | `quay.io/pussthecatorg/librarian:latest` | BibTeX / bibliographic library manager. Plain single container, no persistence. |
 | libreddit | `docker.io/tagliasteel/redlib` (untagged → latest) | Private Reddit frontend (Redlib fork; `LIBREDDIT_DEFAULT_SHOW_NSFW=true`). Most hardened app here: `readOnlyRootFilesystem`, caps drop ALL, 128Mi limit, `/settings` probes, `runAs 568`. Hajimari `reddit` icon. |
 | libremdb | `ghcr.io/zyachel/libremdb:v4.5.0` | Personal movie/TV ratings DB. Only app pinned to an explicit tag. |
