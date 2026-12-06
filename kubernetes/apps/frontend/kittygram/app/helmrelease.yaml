@@ -39,8 +39,10 @@ spec:
               # (No renovate coverage — private build, manual bumps.)
               tag: sha-c0f0ec5
             env:
-              # must be >1024 so the container can run unprivileged (uid 65534)
-              PORT: &port "8080"
+              # must be >1024 so the container can run unprivileged (uid 65534);
+              # unquoted int so probes render a numeric port (strings are invalid
+              # for httpGet.port)
+              PORT: &port 8080
               NUM_WORKERS: "2"
               CODE_CACHE: on
               # outbound https (instagram graphql) + redis hostnames resolve via
