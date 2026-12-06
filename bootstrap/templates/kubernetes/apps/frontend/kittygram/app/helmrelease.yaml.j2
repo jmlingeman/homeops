@@ -1,0 +1,158 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2beta2
+kind: HelmRelease
+metadata:
+  name: &app kittygram
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 2.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  uninstall:
+    keepHistory: false
+  values:
+    controllers:
+      main:
+        replicas: 1
+        strategy: RollingUpdate
+        containers:
+          imagePullPolicy: Always
+          main:
+            image:
+              repository: docker.io/smidget2k4/kittygram
+              # Built from codeberg.org/irelephant/kittygram @ c0f0ec5
+              # (v1.3.0-unstable, built 2026-12-06). Tag = source commit sha
+              # (immutable). To update: clone the app repo, rebuild with a new
+              # sha-<commit> tag, push to Docker Hub, bump the tag here.
+              # (No renovate coverage — private build, manual bumps.)
+              tag: sha-c0f0ec5
+            env:
+              # must be >1024 so the container can run unprivileged (uid 65534)
+              PORT: &port "8080"
+              NUM_WORKERS: "2"
+              CODE_CACHE: on
+              # outbound https (instagram graphql) + redis hostnames resolve via
+              # cluster DNS (openresty's lua socket API needs an explicit resolver)
+              RESOLVER: "10.43.0.10"
+              IPV6: off
+              TRUSTED_CERTIFICATE: /etc/ssl/certs/ca-certificates.crt
+              # valkey sidecar shares this pod's network namespace
+              REDIS_HOST: 127.0.0.1
+              REDIS_PORT: "6379"
+              ALLOW_JSON: "false"
+              ENABLE_ATOM: "false"
+              # token-signing secret, rotated via SOPS (see 04-secrets-sops.md)
+              SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: kittygram-secret
+                    key: SECRET
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    # unauthenticated endpoint; reports redis + ratelimit state
+                    path: /api/status
+                    port: *port
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 2
+                  failureThreshold: 3
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/status
+                    port: *port
+                  initialDelaySeconds: 0
+                  periodSeconds: 5
+                  timeoutSeconds: 2
+                  failureThreshold: 30   # up to 150s to boot
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+            securityContext:
+              # image chowns /app to nobody (uid 65534); rootfs must stay
+              # writable (sqlite db/journal + nginx temp/pid paths live in /app)
+              runAsUser: 65534
+              runAsGroup: 65534
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+          valkey:
+            image:
+              repository: docker.io/valkey/valkey
+              tag: "9.1"
+            command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+            # pure in-memory cache (posts / user info / instances list);
+            # safe to lose on pod restart, no persistence
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 128Mi
+            securityContext:
+              # official image runs as user `valkey` (uid 9999)
+              runAsUser: 9999
+              runAsGroup: 9999
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+        pod:
+          securityContext:
+            runAsNonRoot: true
+    ingress:
+      main:
+        enabled: true
+        className: external
+        annotations:
+          external-dns.alpha.kubernetes.io/target: external.${SECRET_DOMAIN}
+        hosts:
+          - host: &host "kittygram.${SECRET_DOMAIN}"
+            paths:
+              - path: /
+                service:
+                  name: main
+                  port: http
+        tls:
+          - hosts:
+              - *host
+    service:
+      main:
+        ports:
+          http:
+            port: *port
+    # emptyDir for the valkey sidecar's /data (pure in-memory cache; no
+    # persistence, safe to lose on pod restart)
+    persistence:
+      valkey-data:
+        type: emptyDir
+        advancedMounts:
+          main:
+            valkey:
+              - path: /data

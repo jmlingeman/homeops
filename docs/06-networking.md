@@ -103,6 +103,7 @@ All public URLs are `*.jesseisageek.com` through Cloudflare (proxied). "Status"
 | `gitea.jesseisageek.com` | gitea | home | self-hosted git (public by choice) |
 | `grocy.jesseisageek.com` | grocy | home | garden manager |
 | `breezewiki.jesseisageek.com` | breezewiki | frontend | personal markdown wiki |
+| `kittygram.jesseisageek.com` | kittygram | frontend | private Instagram frontend (user pages at `/<username>`, e.g. `/instagram`) |
 | `librarian.jesseisageek.com` | librarian | frontend | bibliography manager |
 | `libreddit.jesseisageek.com` | libreddit (Redlib) | frontend | private Reddit frontend (NSFW on by default) |
 | `libremdb.jesseisageek.com` | libremdb | frontend | movie/TV ratings |
