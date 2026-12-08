@@ -1,0 +1,17 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+tasks:
+  scan:
+    desc: Sweep the LAN, match OUIs/mDNS against the known roster, write reports/<date>_lan-scan.{md,json}
+    cmd: python3 {{.ROOT_DIR}}/bin/lan-scan.py --cidr 192.168.1.0/24
+    # In ARP-poor environments (containers), capture on a LAN host first:
+    #   cat /proc/net/arp > reports/.arp-capture.txt
+    # then: task inventory:scan-with-arp
+
+  scan-with-arp:
+    desc: LAN scan using a previously captured /proc/net/arp
+    requires:
+      files: [reports/.arp-capture.txt]
+    cmd: python3 {{.ROOT_DIR}}/bin/lan-scan.py --cidr 192.168.1.0/24 --arp-file reports/.arp-capture.txt

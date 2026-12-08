@@ -17,12 +17,14 @@ This repository is a GitOps-deployed **single-node k3s + Flux** home Kubernetes 
 | [06-networking.md](06-networking.md) | How traffic gets in: the two ingress controllers/classes, split-DNS (k8s-gateway), the Cloudflare tunnel + external-dns, **public URL registry** |
 | [07-storage.md](07-storage.md) | How data persists: Longhorn (default SC), openeBS hostpath, NFS on 192.168.1.30 — per-app mount map + how to pick a layer |
 | [08-versions.md](08-versions.md) | **Version/staleness audit** (2026-08-26 snapshot): every pinned chart/image vs current upstream, floating-tag analysis, notable findings |
+| [09-hardware-inventory.md](09-hardware-inventory.md) | **Smart-device inventory** — Tuya/ESP roster (MACs, firmware state, locations) + how the LAN scan keeps it current |
 | [90-sop-add-app.md](90-sop-add-app.md) | **SOP: add a new app** from a Docker image, a Helm chart, or a Git repo (direct `kubernetes/` edit — for throwaway apps) |
 | [91-runbook.md](91-runbook.md) | Day-2 ops: debugging, updates, nuke/rebuild, webhook, common gotchas |
 | [92-sop-add-app-from-template.md](92-sop-add-app-from-template.md) | **SOP: add a new app (persistent)** — copy + adapt an existing `bootstrap/templates/` app, then `task configure` |
 | [93-sop-image-to-app.md](93-sop-image-to-app.md) | **SOP: service in a git repo → Docker image → Docker Hub → this cluster** (Node/TS, Python examples; CI, pull-auth, updates) |
 | [94-sop-cluster-healthcheck.md](94-sop-cluster-healthcheck.md) | **Weekly read-only cluster health check & reports** — what it inspects (k3s, llm box, NAS, ninfer), how it runs (OMP trigger, Mon 02:00), credentials, and how findings become Gitea issues |
 | [95-sop-truenas-nas.md](95-sop-truenas-nas.md) | **Working the TrueNAS NAS** via the `truenas` MCP server (read-only tools, rules, recipes); guideline lives in the `jesse/truenas-mcp` repo |
+| [96-sop-device-flash.md](96-sop-device-flash.md) | **SOP: flash Tuya smart devices** to open-source firmware — kit, per-chip decision paths (OTA vs serial), recovery, bulb caveats |
 
 ## Repository map
 

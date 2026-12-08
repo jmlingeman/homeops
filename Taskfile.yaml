@@ -19,6 +19,7 @@ includes:
   k0s: .taskfiles/K0s/Taskfile.yaml
   repo: .taskfiles/Repo/Taskfile.yaml
   sops: .taskfiles/Sops/Taskfile.yaml
+  inventory: .taskfiles/Inventory/Taskfile.yaml
   workstation: .taskfiles/Workstation/Taskfile.yaml
 
 tasks:
