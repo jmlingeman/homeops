@@ -35,6 +35,8 @@ bootstrap_cloudflare_domain:
 bootstrap_cloudflare_token:
 # Cloudflared Account Tag (cat ~/.cloudflared/*.json | jq -r .AccountTag)
 bootstrap_cloudflare_account_tag:
+# Cloudflare Zone ID for bootstrap_cloudflare_domain (API: GET /zones?account.id=<account_tag>)
+bootstrap_cloudflare_zone_id:
 # Cloudflared Tunnel Secret (cat ~/.cloudflared/*.json | jq -r .TunnelSecret)
 bootstrap_cloudflare_tunnel_secret:
 # Cloudflared Tunnel ID (cat ~/.cloudflared/*.json | jq -r .TunnelID)

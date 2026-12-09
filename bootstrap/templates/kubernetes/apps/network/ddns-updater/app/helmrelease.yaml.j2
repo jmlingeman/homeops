@@ -1,0 +1,97 @@
+#jinja2: trim_blocks: True, lstrip_blocks: True
+---
+apiVersion: helm.toolkit.fluxcd.io/v2beta2
+kind: HelmRelease
+metadata:
+  name: &app ddns-updater
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 2.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  maxHistory: 2
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  uninstall:
+    keepHistory: false
+  values:
+    controllers:
+      main:
+        # single replica: a second updater would race on the Cloudflare record
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          main:
+            # qdm12/ddns-updater (project), published on Docker Hub as qmcgaw/ddns-updater
+            image:
+              repository: docker.io/qmcgaw/ddns-updater
+              tag: 2.10.0
+            env:
+              CONFIG:
+                valueFrom:
+                  secretKeyRef:
+                    name: ddns-updater-secret
+                    key: CONFIG
+              PERIOD: 300s
+              # resolve the vpn.<domain> record via public DNS, not the cluster's
+              # split DNS (k8s-gateway answers the zone with the LAN IP)
+              RESOLVER_ADDRESS: 1.1.1.1:53
+              TZ: ${TIMEZONE}
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: &healthport 9999
+                  initialDelaySeconds: 60
+                  periodSeconds: 60
+                  timeoutSeconds: 15
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: *healthport
+                  initialDelaySeconds: 15
+                  periodSeconds: 30
+                  timeoutSeconds: 15
+                  failureThreshold: 3
+              startup:
+                enabled: false
+            resources:
+              requests:
+                cpu: 5m
+                memory: 32M
+              limits:
+                memory: 128M
+        pod:
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            fsGroup: 1000
+    # no service/ingress: the WebUI (port 8000) stays in-pod only,
+    # reachable via kubectl port-forward; it exposes the Cloudflare token
+    persistence:
+      data:
+        enabled: true
+        mountPath: /updater/data
+        storageClass: longhorn
+        size: 1Gi
+        retain: true
+        accessMode: ReadWriteOnce
