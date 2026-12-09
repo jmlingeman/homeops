@@ -87,14 +87,15 @@ spec:
             fsGroup: 1000
     # no service/ingress: the WebUI (port 8000) stays in-pod only,
     # reachable via kubectl port-forward; it exposes the Cloudflare token
+    # emptyDir scratch for the (small) update-history DB; losing it on
+    # reschedule is fine. A Longhorn PVC breaks here: fresh volume
+    # provisioning is currently faulting cluster-wide ("insufficient
+    # storage" precheck despite free space).
     service:
       main:
         enabled: false
     persistence:
       data:
         enabled: true
+        type: emptyDir
         mountPath: /updater/data
-        storageClass: longhorn
-        size: 1Gi
-        retain: true
-        accessMode: ReadWriteOnce
