@@ -55,7 +55,7 @@ spec:
                 spec:
                   httpGet:
                     path: /
-                    port: &healthport 9999
+                    port: &healthport 8000
                   initialDelaySeconds: 60
                   periodSeconds: 60
                   timeoutSeconds: 15
@@ -87,6 +87,9 @@ spec:
             fsGroup: 1000
     # no service/ingress: the WebUI (port 8000) stays in-pod only,
     # reachable via kubectl port-forward; it exposes the Cloudflare token
+    service:
+      main:
+        enabled: false
     persistence:
       data:
         enabled: true
