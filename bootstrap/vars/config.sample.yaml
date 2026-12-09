@@ -94,3 +94,8 @@ bootstrap_nodes:
     #   # external_address: # (Optional) k3s only: Only use when SSH is not reachable on the IP specified in 'address' field
     # ...
 
+
+# Dashboard M2 secrets
+dashboard_truenas_api_key:
+dashboard_ompweb_password:
+dashboard_ompweb_ca:
