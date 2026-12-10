@@ -76,7 +76,7 @@ release runs. Pinned values below are exactly as written in the repo.
 
 | App | Chart pinned | Image pinned | Current | |
 |-----|-------------|--------------|---------|---|
-| gitea | 10.6.0 (dl.gitea.io; bundles Gitea 1.22.3) | chart default | chart 12.7.0 (Gitea 1.27.0) | 🔴 |
+| gitea | 12.7.0 (dl.gitea.io) | `image.tag: 28.4.0` → `docker.gitea.com/gitea:28.4.0-rootless` | v28.4.0 (2026-11-15); chart 13 (the 28.x chart) still RC | 🟢 app / 🟡 chart 12 + bitnamilegacy PG 16.3 (#27, #28) |
 | grocy | 8.5.2 (k8s-at-home; **org archived, chart frozen**) | chart default (grocy 3.x) | chart frozen; app is at v4.6.0 | ⚪️ chart / 🟡 app |
 | homarr | 5.7.0 (homarr-labs; bundles v1.32.0) | chart default | 8.28.0 (v1.76.0) | 🔴 |
 | actual | app-template 2.4.0 | `docker.io/actualbudget/actual-server:24.2.0-alpine` | 26.8.1-alpine | 🔴 ~2 yrs behind |

@@ -31,10 +31,13 @@ port 5006). Data 4Gi longhorn at `/data`. Internal ingress `actual.${SECRET_DOMA
 
 ## gitea
 
-[Self-hosted Git](https://gitea.io) (official chart 10.6.0, dl.gitea.io) with its
-bundled PostgreSQL subchart. **Public**: `gitea.${SECRET_DOMAIN}` external +
-external-dns target. Chart-default persistence (no size/storageClass override).
-No sops secret in the dir (admin user configured in-app / first boot).
+[Self-hosted Git](https://gitea.io) (official chart 12.7.0, dl.gitea.io; app image
+pinned to Gitea **28.4.0** — chart 13 for the 28.x line is still RC, so chart 12
++ image bump, #26) with its bundled PostgreSQL subchart (bitnamilegacy PG 16.3,
+frozen repo — patch bump #27, CNPG migration #28). **Public**:
+`gitea.${SECRET_DOMAIN}` external + external-dns target. Chart-default persistence
+(no size/storageClass override). No sops secret in the dir (admin user configured
+in-app / first boot). Git LFS enabled on the `/data` PVC.
 
 ## grocy
 
