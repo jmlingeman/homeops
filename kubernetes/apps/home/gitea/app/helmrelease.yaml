@@ -168,8 +168,10 @@ spec:
           FILE_EXTENSIONS: .ipynb
           RENDER_COMMAND: jupyter-nbconvert --stdin --stdout --to html --template basic
           IS_INPUT_FILE: false
+        # Standalone ALLOW_DATA_URI_IMAGES rule (nbconvert cell-output plots):
+        # adding ELEMENT here without ALLOW_ATTR makes Gitea reject the whole
+        # rule ("Missing required values"), so it must stand alone.
         "markup.sanitizer.jupyter.1":
-          ELEMENT: img
           ALLOW_DATA_URI_IMAGES: true
     postgresql-ha:
       postgresql:
