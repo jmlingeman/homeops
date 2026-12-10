@@ -37,6 +37,15 @@ spec:
   uninstall:
     keepHistory: false
   values:
+    # Gitea 28.4.0 on chart 12.7.0 (issue #26): chart 13 (the Gitea 28 chart)
+    # is still RC and drops the bitnami postgresql-ha subchart (separate
+    # CloudNativePG migration project, issue #28), so bump only the app image
+    # within chart 12. 1.27.x is EOL; 28.4.0 is the current stable line.
+    # image.rootless stays true -> docker.gitea.com/gitea:28.4.0-rootless.
+    # The 1.27->28 DB migration runs automatically on first boot; rollback =
+    # restore the pg dump (~/backups/gitea-28-upgrade/) + revert this tag.
+    image:
+      tag: "28.4.0"
     ingress:
       enabled: true
       className: external
