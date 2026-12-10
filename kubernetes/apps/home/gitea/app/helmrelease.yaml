@@ -51,7 +51,7 @@ spec:
     # The 1.27->28 DB migration runs automatically on first boot; rollback =
     # restore the pg dump (~/backups/gitea-28-upgrade/) + revert this override.
     image:
-      fullOverride: docker.io/smidget2k4/gitea-renderers:28.4.0-r1
+      fullOverride: docker.io/smidget2k4/gitea-renderers:28.4.0-r2
       rootless: true
       tag: "28.4.0"  # fallback if fullOverride is ever removed
     ingress:
@@ -145,7 +145,7 @@ spec:
         "markup.sanitizer.markdown.1":
           ELEMENT: pre
           ALLOW_ATTR: class
-          REGEXP: ^mermaid$
+          REGEXP: ^code-block mermaid$
         "markup.sanitizer.markdown.2":
           ELEMENT: code
           ALLOW_ATTR: class
@@ -158,7 +158,7 @@ spec:
         "markup.sanitizer.mermaid.1":
           ELEMENT: pre
           ALLOW_ATTR: class
-          REGEXP: ^mermaid$
+          REGEXP: ^code-block mermaid$
         "markup.sanitizer.mermaid.2":
           ELEMENT: code
           ALLOW_ATTR: class
