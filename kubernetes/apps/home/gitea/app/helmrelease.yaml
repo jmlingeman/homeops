@@ -41,11 +41,19 @@ spec:
     # is still RC and drops the bitnami postgresql-ha subchart (separate
     # CloudNativePG migration project, issue #28), so bump only the app image
     # within chart 12. 1.27.x is EOL; 28.4.0 is the current stable line.
-    # image.rootless stays true -> docker.gitea.com/gitea:28.4.0-rootless.
+    # image.rootless stays true (the image IS rootless; the chart keys
+    # START_SSH_SERVER and the securityContext off it). External markup
+    # renderers (issue #26 follow-up): fullOverride points at the custom
+    # gitea-renderers image (pandoc/nbconvert/render wrappers;
+    # github.com/jmlingeman/gitea-renderers). fullOverride replaces the whole
+    # image string, so no "-rootless" suffix is appended. The renderer repo
+    # pins its FROM to the same Gitea version; bump both together.
     # The 1.27->28 DB migration runs automatically on first boot; rollback =
-    # restore the pg dump (~/backups/gitea-28-upgrade/) + revert this tag.
+    # restore the pg dump (~/backups/gitea-28-upgrade/) + revert this override.
     image:
-      tag: "28.4.0"
+      fullOverride: docker.io/smidget2k4/gitea-renderers:28.4.0-r1
+      rootless: true
+      tag: "28.4.0"  # fallback if fullOverride is ever removed
     ingress:
       enabled: true
       className: external
@@ -107,6 +115,62 @@ spec:
           LFS_START_SERVER: "true"
         lfs:
           PATH: /data/git/lfs
+
+        # --- external markup renderers (gitea-renderers image) ---
+        # .html/.htm passthrough via cat; .md/.markdown via pandoc (--mathml
+        # -> MathML, rendered natively by Gitea 28); .mmd/.mermaid wrapped in
+        # code.language-mermaid for Gitea's client-side mermaid JS (same
+        # mechanism as mermaid blocks inside markdown); .ipynb via nbconvert
+        # (--to html only, never executed). Output is sanitized by
+        # bluemonday; the [markup.sanitizer.*] rules whitelist the class /
+        # data-URI attributes the renderers emit. The chart's init container
+        # masks dots in keys as _0X2E_ when writing app.ini, so dotted
+        # section names work directly here.
+        "markup.html":
+          ENABLED: true
+          FILE_EXTENSIONS: .html,.htm
+          RENDER_COMMAND: cat
+          IS_INPUT_FILE: true
+        "markup.sanitizer.html.1":
+          ELEMENT: div
+          ALLOW_ATTR: class
+        "markup.sanitizer.html.2":
+          ELEMENT: a
+          ALLOW_ATTR: class
+        "markup.markdown":
+          ENABLED: true
+          FILE_EXTENSIONS: .md,.markdown
+          RENDER_COMMAND: /opt/mermaid/render-markdown.sh
+          IS_INPUT_FILE: false
+        "markup.sanitizer.markdown.1":
+          ELEMENT: pre
+          ALLOW_ATTR: class
+          REGEXP: ^mermaid$
+        "markup.sanitizer.markdown.2":
+          ELEMENT: code
+          ALLOW_ATTR: class
+          REGEXP: ^language-mermaid$
+        "markup.mermaid":
+          ENABLED: true
+          FILE_EXTENSIONS: .mmd,.mermaid
+          RENDER_COMMAND: /opt/mermaid/render-mermaid.sh
+          IS_INPUT_FILE: true
+        "markup.sanitizer.mermaid.1":
+          ELEMENT: pre
+          ALLOW_ATTR: class
+          REGEXP: ^mermaid$
+        "markup.sanitizer.mermaid.2":
+          ELEMENT: code
+          ALLOW_ATTR: class
+          REGEXP: ^language-mermaid$
+        "markup.jupyter":
+          ENABLED: true
+          FILE_EXTENSIONS: .ipynb
+          RENDER_COMMAND: jupyter-nbconvert --stdin --stdout --to html --template basic
+          IS_INPUT_FILE: false
+        "markup.sanitizer.jupyter.1":
+          ELEMENT: img
+          ALLOW_DATA_URI_IMAGES: true
     postgresql-ha:
       postgresql:
         image:
