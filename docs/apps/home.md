@@ -70,9 +70,17 @@ secret.)
 
 [Tautulli](https://tautulli.com) Plex watch-history companion (image
 `docker.io/tautulli/tautulli:v2.19.2`, app-template, port 8181) — added
-2026-12-11 so the dashboard can query Plex history. Config 2Gi longhorn at
-`/config`. Internal ingress `tautulli.${SECRET_DOMAIN}` + ClusterIP service.
+2026-12-11 so the dashboard can query Plex history. Config 2Gi
+`openebs-hostpath` at `/config` (**not** longhorn — see below). Internal
+ingress `tautulli.${SECRET_DOMAIN}` + ClusterIP service.
 
+- **Storage**: `openebs-hostpath` because longhorn replica scheduling is
+  stuck cluster-wide since ~2026-09 (precheck "insufficient storage" on both
+  disks; same root cause as `youtarr-config` degraded 1/2) — no NEW longhorn
+  volume can schedule a replica. hostpath is the established fallback (shared
+  postgres, grafana, prometheus); single-node, does not survive loss of that
+  node, but the app is fully re-configurable from git. TODO: move back to
+  longhorn once replica scheduling is fixed.
 - **No setup wizard**: fully pre-configured via Tautulli's `TAUTULLI_*` env
   overrides (`plexpy/config.py` `get_setting()` checks `TAUTULLI_<KEY>` before
   `config.ini`): `TAUTULLI_FIRST_RUN_COMPLETE=1`, `TAUTULLI_PMS_IP=192.168.1.211`,

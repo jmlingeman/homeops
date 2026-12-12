@@ -133,7 +133,17 @@ spec:
       config:
         enabled: true
         mountPath: /config
-        storageClass: longhorn
+        # openebs-hostpath, NOT the longhorn default: since ~2026-09 Longhorn
+        # replica scheduling is stuck cluster-wide (precheck "insufficient
+        # storage" on both disks — same root cause as youtarr-config's
+        # degraded 1/2), so no NEW longhorn volume can schedule a replica.
+        # hostpath is the established fallback here (shared postgres, grafana,
+        # prometheus). Trade-off (documented for postgres too): single-node
+        # data, does not survive loss of that node — acceptable for Tautulli
+        # because the whole app is re-configurable from git (TAUTULLI_* env);
+        # only accumulated watch-history analytics would be lost.
+        # TODO: move back to longhorn once replica scheduling is fixed.
+        storageClass: openebs-hostpath
         size: 2Gi
         retain: true
         accessMode: "ReadWriteOnce"
