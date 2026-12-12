@@ -58,6 +58,10 @@ data:
       port: 51660
       pinSecret: HOMEKIT_PIN
       statePath: /tmp/hap-pairing.json
+      # Broken tuya lights; matched on the HAP Name characteristic.
+      exclude:
+        - "Bedroom Lamp"
+        - "BEDROOM"
     reminders:
       path: /data/reminders.md
     calendar:
