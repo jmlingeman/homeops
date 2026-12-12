@@ -94,6 +94,16 @@ ingress `tautulli.${SECRET_DOMAIN}` + ClusterIP service.
   `home_tautulli_web_password` in `bootstrap/vars/config.yaml`).
 - Env overrides are **not** written back to `config.ini` (by design) — the
   Deployment is the source of truth; the PVC holds the DB/logs/cache.
+- **API**: the v1 `/api` endpoint was removed in 2.19.x ("Please use the
+  /api/v2 endpoint"). Use `/api/v2?cmd=<cmd>&apikey=<API_KEY>`; the legacy UI
+  commands (`get_history`, `get_server_info`, …) are attached to the v2
+  dispatcher and accept the apikey (no web session needed). The dashboard
+  queries watch history with `cmd=get_history`.
+- **plex.tv caveat**: plex.tv's account API rejects the local `PLEX_TOKEN`
+  (401/422 errors in the pod logs) -> friendly user/library *enrichment*
+  (`refresh users/libraries`) is unavailable. History ingestion itself runs
+  against the local PMS websocket and works; the token is valid there (the
+  dashboard uses the same one against `192.168.1.211:32400`).
 
 ## transiter ⚠️ ORPHANED
 
