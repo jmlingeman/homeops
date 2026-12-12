@@ -28,11 +28,20 @@ router at `.1` is the DHCP server; TrueNAS does not run DHCP).
 | td-3 | _(unknown — plug or lamp)_ | Tuya, older (~2019–21) | `84:e3:42:6f:82:eb` (Tuya OUI) | 192.168.1.148 | ? | Tuya cloud | ? |
 | ef-1 | "Espressif" (router/app listing) | Plug or lamp, recent (~2023+) | `4a:e9:d5:59:50:4c` (private/random MAC) | 192.168.1.110 | presumed ESP32-C3/C5/C8 or Beken — **still on Tuya cloud**¹ | ? |
 | ef-2 | "Espressif" (router/app listing) | Plug or lamp, recent (~2023+) | `d6:02:53:51:eb:12` (private/random MAC) | 192.168.1.124 | presumed ESP32-C3/C5/C8 or Beken — **still on Tuya cloud**¹ | ? |
+| gv-1 | Govee Smart Plug H5083 | WiFi plug (~2021, FCC 2AQA6-H5083, Intellirocks) | not observed on LAN scan (2026-12-11) | — | ? | **Homebridge (Govee cloud)** — flash-skip: no known open-firmware path; goal is cloud-free local control (Govee LAN API)² | ? |
 
 ¹ Verified 2026-12-08: no `_esphome._tcp`/`_tasmota-*`/`_mqtt._tcp` mDNS
 records on the LAN and no HTTP UIs on these hosts → they are **not** yet on
 open firmware; "Espressif" is the router's best-guess vendor label. Both
 still live in the Smart Life app.
+
+² Govee H5083 (user-confirmed 2026-12-11): WiFi model, currently controlled
+via Homebridge through Govee's cloud. Plan: cloud-free local control via
+Govee's LAN API — enable **LAN Control** in the Govee Home app for this
+device and use homebridge-govee's LAN mode (multicast discovery :4001,
+commands :4003, no credentials). LAN support for H5083 is marked "unknown"
+in the plugin's supported-devices table, so verify on first try. Flashing is
+not attempted (no community open-firmware path for this model).
 
 Roster facts (user-confirmed 2026-12-08): **5 devices total** — 3 older
 Tuya + 2 recent "Espressif"; kinds are **smart plugs and lamps/bulbs**; goal

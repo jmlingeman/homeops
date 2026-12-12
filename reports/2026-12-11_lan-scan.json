@@ -1,0 +1,146 @@
+{
+  "cidr": "192.168.1.0/24",
+  "scanned_at": "2026-12-11T16:47:36.549598",
+  "hosts": [
+    {
+      "ip": "192.168.1.1",
+      "mac": "b0:a7:b9:14:2a:a0",
+      "vendor": "TP-Link",
+      "role": "router (TP-Link)",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.2",
+      "mac": "d8:43:ae:18:79:e8",
+      "vendor": "",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.3",
+      "mac": "2c:f0:5d:aa:ac:a4",
+      "vendor": "NVIDIA (Jetson)",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.10",
+      "mac": "bc:24:11:4c:d2:b6",
+      "vendor": "Raspberry Pi",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.20",
+      "mac": "bc:24:11:61:8a:96",
+      "vendor": "Raspberry Pi",
+      "role": "k3s master",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.21",
+      "mac": "bc:24:11:f1:18:1b",
+      "vendor": "Raspberry Pi",
+      "role": "k3s worker",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.22",
+      "mac": "bc:24:11:61:8a:96",
+      "vendor": "Raspberry Pi",
+      "role": "k8s-gateway",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.30",
+      "mac": "bc:24:11:5b:83:30",
+      "vendor": "Raspberry Pi",
+      "role": "TrueNAS",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.127",
+      "mac": "",
+      "vendor": "",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.135",
+      "mac": "c4:f7:c1:1e:67:41",
+      "vendor": "Apple",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.142",
+      "mac": "d4:a6:51:e4:a2:1c",
+      "vendor": "Tuya Smart",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.148",
+      "mac": "84:e3:42:6f:82:eb",
+      "vendor": "Tuya Smart",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.188",
+      "mac": "00:18:dd:09:24:3a",
+      "vendor": "",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.195",
+      "mac": "7c:f6:66:57:4a:a8",
+      "vendor": "Apple",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.198",
+      "mac": "e0:72:a1:59:05:54",
+      "vendor": "Apple",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.211",
+      "mac": "bc:24:11:ea:f2:e3",
+      "vendor": "Raspberry Pi",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.223",
+      "mac": "84:e3:42:66:4a:70",
+      "vendor": "Tuya Smart",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.229",
+      "mac": "6e:6f:b4:d9:fa:11",
+      "vendor": "",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.245",
+      "mac": "ac:bc:b5:e6:88:1d",
+      "vendor": "Apple",
+      "role": "",
+      "mdns": []
+    },
+    {
+      "ip": "192.168.1.247",
+      "mac": "62:4a:b9:2d:4c:88",
+      "vendor": "",
+      "role": "",
+      "mdns": []
+    }
+  ]
+}

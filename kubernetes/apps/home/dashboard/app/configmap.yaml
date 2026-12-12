@@ -53,6 +53,11 @@ data:
     tautulli:
       url: "http://tautulli.home.svc.cluster.local:8181"
       apiKeySecret: TAUTULLI_API_KEY
+    homebridge:
+      host: "192.168.1.10"
+      port: 51660
+      pinSecret: HOMEKIT_PIN
+      statePath: /data/hap-pairing.json
     reminders:
       path: /data/reminders.md
     calendar:
