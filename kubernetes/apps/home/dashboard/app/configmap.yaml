@@ -46,6 +46,10 @@ data:
     plex:
       url: "http://192.168.1.211:32400"
       tokenSecret: PLEX_TOKEN
+    sonarr:
+      url: "https://192.168.1.25"
+      tlsServerName: "sonarr.jesseisageek.com"
+      apiKeySecret: SONARR_API_KEY
     reminders:
       path: /data/reminders.md
     calendar:

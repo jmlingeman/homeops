@@ -36,7 +36,7 @@ spec:
           main:
             image:
               repository: docker.io/smidget2k4/dashboard
-              tag: v1.0.11
+              tag: v1.1.0
             env:
               TZ: ${TIMEZONE}
               PUID: 1000
