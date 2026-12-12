@@ -6,6 +6,10 @@ metadata:
   namespace: home
 spec:
   interval: 15m
+  # Generous action timeout: the first install died on "context deadline
+  # exceeded" while its longhorn volume was wedged; 10m leaves room for a
+  # slow first boot (DB init + image pull) on the openebs-hostpath PVC.
+  timeout: 10m
   chart:
     spec:
       # renovate: registryUrl=https://bjw-s.github.io/helm-charts/
