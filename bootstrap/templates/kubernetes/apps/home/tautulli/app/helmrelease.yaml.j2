@@ -1,0 +1,139 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2beta2
+kind: HelmRelease
+metadata:
+  name: &app tautulli
+  namespace: home
+spec:
+  interval: 15m
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s.github.io/helm-charts/
+      chart: app-template
+      version: 2.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  maxHistory: 2
+  install:
+    createNamespace: true
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  uninstall:
+    keepHistory: false
+  values:
+    controllers:
+      main:
+        annotations:
+          reloader.stakater.com/auto: "true"
+
+        containers:
+          main:
+            image:
+              repository: docker.io/tautulli/tautulli
+              tag: v2.19.2
+            # Tautulli is pre-configured entirely through its TAUTULLI_* env
+            # overrides (verified against v2.19.2 source: plexpy/config.py
+            # get_setting() checks TAUTULLI_<KEY> before config.ini). That keeps
+            # the interactive first-run setup wizard out of the GitOps path:
+            #   - FIRST_RUN_COMPLETE=1 skips the wizard
+            #   - PMS_* points Tautulli at Plex (same token as the dashboard)
+            #   - API_KEY pins the web-API key (must be exactly 32 chars)
+            #   - HTTP_USERNAME/HTTP_PASSWORD protect the web UI; the password
+            #     is a PBKDF2 hash in Tautulli's check_hash() format
+            env:
+              TZ: ${TIMEZONE}
+              PUID: 1000
+              PGID: 1000
+              TAUTULLI_FIRST_RUN_COMPLETE: "1"
+              TAUTULLI_HTTP_PORT: &port 8181
+              TAUTULLI_HTTP_USERNAME: tautulli
+              TAUTULLI_HTTP_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: tautulli-secrets
+                    key: HTTP_PASSWORD_HASH
+              TAUTULLI_PMS_IP: "192.168.1.211"
+              TAUTULLI_PMS_PORT: "32400"
+              TAUTULLI_PMS_TOKEN:
+                valueFrom:
+                  secretKeyRef:
+                    name: tautulli-secrets
+                    key: PLEX_TOKEN
+              TAUTULLI_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: tautulli-secrets
+                    key: API_KEY
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness: *probes
+              # Slow first boot (DB init): the image's own healthcheck allows a
+              # 90s start period, so give it 150s before liveness/readiness run.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: *port
+                  periodSeconds: 5
+                  timeoutSeconds: 3
+                  failureThreshold: 30
+
+    env:
+      TZ: ${TIMEZONE}
+      PUID: 1000
+      PGID: 1000
+
+    service:
+      main:
+        type: ClusterIP
+        ports:
+          http:
+            port: *port
+
+    ingress:
+      main:
+        enabled: true
+        className: internal
+        annotations:
+          hajimari.io/enable: "true"
+        hosts:
+          - host: &host "tautulli.${SECRET_DOMAIN}"
+            paths:
+              - path: /
+                pathType: Prefix
+                service:
+                  name: main
+                  port: http
+        tls:
+          - hosts:
+              - *host
+
+    podSecurityContext:
+      supplementalGroups:
+        - 1000
+
+    persistence:
+      config:
+        enabled: true
+        mountPath: /config
+        storageClass: longhorn
+        size: 2Gi
+        retain: true
+        accessMode: "ReadWriteOnce"

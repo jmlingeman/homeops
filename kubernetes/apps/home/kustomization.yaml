@@ -13,3 +13,4 @@ resources:
   - ./meshchatx/ks.yaml
   - ./affine/ks.yaml
   - ./dashboard/ks.yaml
+  - ./tautulli/ks.yaml

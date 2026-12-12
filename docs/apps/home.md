@@ -66,6 +66,27 @@ the URL only; no auth configured in the manifests.)
 9000). Data 4Gi longhorn. Internal ingress. (Probe block commented out; no sops
 secret.)
 
+## tautulli
+
+[Tautulli](https://tautulli.com) Plex watch-history companion (image
+`docker.io/tautulli/tautulli:v2.19.2`, app-template, port 8181) — added
+2026-12-11 so the dashboard can query Plex history. Config 2Gi longhorn at
+`/config`. Internal ingress `tautulli.${SECRET_DOMAIN}` + ClusterIP service.
+
+- **No setup wizard**: fully pre-configured via Tautulli's `TAUTULLI_*` env
+  overrides (`plexpy/config.py` `get_setting()` checks `TAUTULLI_<KEY>` before
+  `config.ini`): `TAUTULLI_FIRST_RUN_COMPLETE=1`, `TAUTULLI_PMS_IP=192.168.1.211`,
+  `TAUTULLI_PMS_PORT=32400`, `TAUTULLI_HTTP_USERNAME=tautulli`.
+- **Secrets**: `tautulli-secrets` (sops) — `PLEX_TOKEN` (same token as the
+  dashboard's `dashboard-secrets`, from bootstrap var `plex_token`),
+  `API_KEY` (pinned 32-char web-API key, bootstrap var
+  `home_tautulli_api_key`; api2.py rejects other lengths),
+  `HTTP_PASSWORD_HASH` (PBKDF2$sha256$600000 hash of the web-UI password,
+  bootstrap var `home_tautulli_web_password_hash`; plaintext
+  `home_tautulli_web_password` in `bootstrap/vars/config.yaml`).
+- Env overrides are **not** written back to `config.ini` (by design) — the
+  Deployment is the source of truth; the PVC holds the DB/logs/cache.
+
 ## transiter ⚠️ ORPHANED
 
 `transiter/ks.yaml` is a **verbatim copy of `media/overseerr/ks.yaml`** (Kustomization
