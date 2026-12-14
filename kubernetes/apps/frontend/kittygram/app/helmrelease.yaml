@@ -105,7 +105,7 @@ spec:
           valkey:
             image:
               repository: docker.io/valkey/valkey
-              tag: "9.1"
+              tag: "9.2"
             command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
             # pure in-memory cache (posts / user info / instances list);
             # safe to lose on pod restart, no persistence
