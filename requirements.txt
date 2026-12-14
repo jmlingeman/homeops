@@ -5,4 +5,4 @@ bcrypt==4.1.2
 jmespath==1.0.1
 netaddr==0.10.1
 openshift==0.13.2
-passlib==1.7.4
+passlib==1.9.6
