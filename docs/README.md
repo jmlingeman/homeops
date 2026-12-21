@@ -25,6 +25,7 @@ This repository is a GitOps-deployed **single-node k3s + Flux** home Kubernetes 
 | [94-sop-cluster-healthcheck.md](94-sop-cluster-healthcheck.md) | **Weekly read-only cluster health check & reports** — what it inspects (k3s, llm box, NAS, ninfer), how it runs (OMP trigger, Mon 02:00), credentials, and how findings become Gitea issues |
 | [95-sop-truenas-nas.md](95-sop-truenas-nas.md) | **Working the TrueNAS NAS** via the `truenas` MCP server (read-only tools, rules, recipes); guideline lives in the `jesse/truenas-mcp` repo |
 | [96-sop-device-flash.md](96-sop-device-flash.md) | **SOP: flash Tuya smart devices** to open-source firmware — kit, per-chip decision paths (OTA vs serial), recovery, bulb caveats |
+| [97-sop-smart-device-flash-service.md](97-sop-smart-device-flash-service.md) | **SOP: smart-device flash service** — k8s pod that detects/classifies LAN devices and drives (human-approved) OTA flashing; architecture, kb.json, ops |
 
 ## Repository map
 

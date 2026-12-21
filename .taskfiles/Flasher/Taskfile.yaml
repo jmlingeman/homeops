@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+tasks:
+  scan:
+    desc: Scan the LAN, classify devices against the KB, queue OTA flash jobs
+    cmd: python3 {{.ROOT_DIR}}/services/flasher/flasher.py scan --cidr {{.CIDR | default "192.168.1.0/24"}}
+
+  list:
+    desc: Show the device inventory + flash job queue
+    cmd: python3 {{.ROOT_DIR}}/services/flasher/flasher.py list --all
+
+  flash:
+    desc: Run an approved OTA flash job (device must be in AP/pairing mode)
+    cmd: python3 {{.ROOT_DIR}}/services/flasher/flasher.py flash {{.DEVICE}} --yes
+
+  serve:
+    desc: Run the flasher HTTP API locally (service mode)
+    cmd: python3 {{.ROOT_DIR}}/services/flasher/flasher.py serve --port 8686 --scan-cidr {{.CIDR | default "192.168.1.0/24"}} --scan-interval {{.INTERVAL | default "900"}}
+
+  build-image:
+    desc: Build the flasher container image (docker.io/smidget2k4/flasher)
+    cmd: docker build -t docker.io/smidget2k4/flasher:latest {{.ROOT_DIR}}/services/flasher

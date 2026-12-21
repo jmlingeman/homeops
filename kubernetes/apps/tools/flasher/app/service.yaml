@@ -1,0 +1,15 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flasher
+  namespace: tools
+spec:
+  selector:
+    app.kubernetes.io/name: flasher
+  ports:
+    - name: http
+      port: 8686
+      targetPort: http
+  # hostNetwork pod: ClusterIP still works for in-cluster access; the pod
+  # binds the node IP directly for LAN scanning.

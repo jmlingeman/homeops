@@ -30,3 +30,5 @@ secrets/*.key
 # Python bytecode
 __pycache__/
 *.pyc
+# flasher service runtime state (inventory + job queue)
+services/flasher/state/

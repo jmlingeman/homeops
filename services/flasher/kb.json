@@ -1,0 +1,79 @@
+{
+  "_comment": "Device signature knowledge base for services/flasher. Families are matched in order; first match wins. Sources: reports/smart-devices-flash-research.md (2026-12-08) + docs/09-hardware-inventory.md. flash_method values: ota-tasmota (tuya-convert), ota-cloudcutter (tuya-cloudcutter), serial-esptool, serial-ltchiptool, manual-only (no open path), none (already open or not a flash target).",
+  "families": {
+    "tuya-classic-esp8266": {
+      "ouis": "d4a651 84e342",
+      "mdns_names": "",
+      "http_banners": "tuya",
+      "flash_method": "ota-cloudcutter",
+      "target_firmware": "Tasmota or ESPHome",
+      "risk": "low (OTA exploit leaves device unmodified on failure)",
+      "procedure": "docs/96-sop-device-flash.md §3 (OTA) then §4 (serial fallback)",
+      "notes": "Tuya OUI devices ~2019-21. Pre-2020 PSK-01 ESP8266 may also work with tuya-convert (ota-tasmota). Check cloudcutter Known-Patched-Firmware wiki first; patched or ESP32-C3 -> serial."
+    },
+    "tuya-esp32-c3": {
+      "ouis": "",
+      "mdns_names": "",
+      "http_banners": "",
+      "flash_method": "serial-esptool",
+      "target_firmware": "ESPHome",
+      "risk": "low (ROM bootloader; secure-boot eFuse rare)",
+      "procedure": "docs/96-sop-device-flash.md §4 (serial)",
+      "notes": "2023+ Tuya/Espressif-label devices. Serial only — no OTA path. Identify chip via teardown/label."
+    },
+    "tuya-beken-realtek": {
+      "ouis": "",
+      "mdns_names": "",
+      "http_banners": "",
+      "flash_method": "ota-cloudcutter",
+      "target_firmware": "OpenBeken / LibreTiny / ESPHome",
+      "risk": "medium (BK7231T has no ROM download mode)",
+      "procedure": "docs/96-sop-device-flash.md §3 (OTA if unpatched) then §4 (serial)",
+      "notes": "Beken/Realtek silicon. Check cloudcutter patched list; post-2022 patches -> serial ltchiptool/tyutool."
+    },
+    "govee": {
+      "ouis": "",
+      "mdns_names": "govee",
+      "http_banners": "govee",
+      "flash_method": "manual-only",
+      "target_firmware": "",
+      "risk": "n/a",
+      "procedure": "keep device; use Govee LAN API (homebridge-govee LAN mode) for cloud-free control",
+      "notes": "Govee H5083/H5086 etc. No known open-firmware path. Cloud-free option = LAN Control toggle in Govee app + plugin LAN mode."
+    },
+    "esphome": {
+      "ouis": "",
+      "mdns_names": "_esphome._tcp",
+      "http_banners": "esphome",
+      "flash_method": "none",
+      "target_firmware": "",
+      "risk": "n/a",
+      "procedure": "already open firmware — no action",
+      "notes": "Device already runs ESPHome."
+    },
+    "tasmota": {
+      "ouis": "",
+      "mdns_names": "_tasmota",
+      "http_banners": "tasmota",
+      "flash_method": "none",
+      "target_firmware": "",
+      "risk": "n/a",
+      "procedure": "already open firmware — no action",
+      "notes": "Device already runs Tasmota."
+    },
+    "home-assistant-mqtt": {
+      "ouis": "",
+      "mdns_names": "_mqtt._tcp",
+      "http_banners": "",
+      "flash_method": "none",
+      "target_firmware": "",
+      "risk": "n/a",
+      "procedure": "MQTT device — verify integration, no flashing needed",
+      "notes": "Speaks MQTT directly; already integrated."
+    }
+  },
+  "ignore_ouis": {
+    "_comment": "Vendors whose devices are never flash targets (infrastructure).",
+    "ouis": "b0a7b9 2cf05d bc2411 0018dd 7cf666 e072a1 c6af94 acbcb5 c4f7c1"
+  }
+}

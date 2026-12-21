@@ -20,6 +20,7 @@ includes:
   repo: .taskfiles/Repo/Taskfile.yaml
   sops: .taskfiles/Sops/Taskfile.yaml
   inventory: .taskfiles/Inventory/Taskfile.yaml
+  flasher: .taskfiles/Flasher/Taskfile.yaml
   workstation: .taskfiles/Workstation/Taskfile.yaml
 
 tasks:
