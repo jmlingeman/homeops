@@ -7,7 +7,9 @@ Cilium rollback restoring `loadBalancer.mode: dsr` (undid the 2026-10-27 snat fi
 host `CILIUM_POST_nat` re-masquerade — fixed 2026-11-27, see
 [incidents/2026-11-27-offsite-vpn-dns-outage.md](incidents/2026-11-27-offsite-vpn-dns-outage.md);
 an earlier, separate November incident (JessePhone3 full-tunnel / wg-quick table 51820) is
-documented below in "The November 2026 incident").
+documented below in "The November 2026 incident";
+December 2026: per-client tunnel DNS moved `192.168.1.23` → `192.168.1.10` (Pi-hole) so
+off-site clients get ad blocking again — see "The December 2026 DNS change" below).
 
 Clients connect from anywhere to the home k3s cluster's WireGuard server
 (`wg-easy`, v15.4.0, Node-based image) and can reach the home LAN
@@ -38,12 +40,17 @@ LAN machines (plex, sonarr via nginx-internal .25, ...)
    conntrack un-masquerades -> 10.8.0.x -> wg0 -> phone
 ```
 
-DNS for internal names: client configs carry `DNS = 192.168.1.23`, which is
-the **k8s-gateway split-DNS** service (Cilium LB IP). k8s-gateway is
-authoritative for `jesseisageek.com` (internal apps answer with
-`192.168.1.25`, the nginx-internal LB) and forwards every other name
-upstream. Queries traverse the tunnel. Pi-hole (`192.168.1.10`) is *not*
-the right server for `*.jesseisageek.com` names — k8s-gateway is.
+DNS: client configs carry `DNS = 192.168.1.10` — the **home Pi-hole** — since
+2026-12-27 (before that they carried `192.168.1.23`, k8s-gateway, which silently
+bypassed Pi-hole and killed off-site ad blocking; see "The December 2026 DNS
+change"). Pi-hole is the right server for *everything* on the tunnel: it has
+split DNS configured (`server=/jesseisageek.com/192.168.1.23`), so internal
+names (`sonarr.jesseisageek.com` → `192.168.1.25`, apex → `192.168.1.20`) are
+delegated to k8s-gateway, which is authoritative for the zone, while every
+other name is answered by Pi-hole **with its blocklists applied**. Queries
+traverse the tunnel either way. k8s-gateway (`.23`) alone is only correct if
+you *don't* want filtering: it answers the zone and forwards all other names
+upstream (node resolv.conf → Cloudflare), never touching Pi-hole.
 
 ## The root causes, in the order they were found
 
@@ -148,12 +155,52 @@ done' >/dev/null 2>&1 &
 
 App-level config (lives in the PVC `wg-easy` as `wg-easy.db`, not the
 repo): global `host = vpn.jesseisageek.com`, port 30200; per-client
-`DNS = 192.168.1.23`, `AllowedIPs = 10.8.0.0/24, 192.168.1.0/24` on the
-JessePhone clients. `PersistentKeepalive` is 0 everywhere (the app
+`DNS = 192.168.1.10` (Pi-hole), `AllowedIPs = 10.8.0.0/24, 192.168.1.0/24`
+on all six clients (phones + laptops, Jesse and Whitney). `PersistentKeepalive` is 0 everywhere (the app
 default): a client only re-keys when it sends something, so after a
 server pod restart the tunnel stays dark until the phone next transmits
 or the user toggles the VPN. Set a 25s keepalive per client if that
 becomes a problem.
+
+## The December 2026 DNS change — tunnel DNS `.23` → `.10` (Pi-hole)
+
+**Symptom (2026-12-27):** off-site over the VPN, ad blocking stopped working —
+ads that Pi-hole normally sinks (`0.0.0.0`) loaded normally.
+
+**Root cause:** every wg-easy client carried `DNS = 192.168.1.23` (k8s-gateway,
+set during the November outage debugging). k8s-gateway is only authoritative
+for `jesseisageek.com`; it forwards *every other name* upstream via its
+`/etc/resolv.conf` → CoreDNS → node resolver → `1.1.1.1` — so VPN queries
+never touched Pi-hole and no blocklist ever applied. Proven from the wg-easy
+pod netns (the same post-masquerade source path phone queries take):
+`pagead2.googlesyndication.com` → real Google IPs via `.23`, `0.0.0.0` via
+`.10`. LAN devices were unaffected because they query Pi-hole (`.10`)
+directly, which has split DNS (`server=/jesseisageek.com/192.168.1.23`) and
+therefore already handled internal names *and* blocking in one hop.
+
+**Fix (server-side, 2026-12-27):** updated `clients_table.dns` in
+`wg-easy.db` (on the `wg-easy` PVC) for all six clients to
+`["192.168.1.10"]` and recreated the pod so the app reloaded the DB (verified
+md5-stable afterwards; postStart route/NAT self-heal confirmed). Pi-hole was
+verified to accept queries from the masqueraded pod source and to answer both
+blocked (`0.0.0.0`) and split-DNS names (`sonarr.jesseisageek.com` →
+`192.168.1.25`, apex → `192.168.1.20`, `google.com` → real IP).
+
+**Client-side (required, per-device):** WireGuard bakes `DNS` into the
+installed profile — **re-scan the wg-easy QR on every device** (or edit the
+profile's DNS to `192.168.1.10`), then toggle the VPN. Installed profiles
+keep pointing at `.23` (no blocking) until re-scanned.
+
+**Tradeoff:** `plex.local`-style mDNS names only resolve via k8s-gateway's
+mDNS reflection, so they no longer work over the VPN while DNS is `.10`
+(Pi-hole does no mDNS reflection). The Plex/Jellyfin VM service has been down
+since 2026-10-26, so this was acceptable; if mDNS-over-VPN ever matters again,
+run avahi/mDNS reflection on the Pi-hole box or add a static rewrite there.
+
+**Do not** "fix" this by pointing k8s-gateway's forward at Pi-hole: Pi-hole's
+`server=/jesseisageek.com/192.168.1.23` would send unknown in-zone names back
+to k8s-gateway, which would forward them to Pi-hole — a loop. Per-client DNS
+at Pi-hole is the loop-free topology (and matches the LAN path).
 
 ## Verifying
 
