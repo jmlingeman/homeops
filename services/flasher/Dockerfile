@@ -1,7 +1,7 @@
 # flasher — smart-device detect/classify/flash service image.
 # Base: python slim + the two LAN tools the scanner shells out to
 # (iputils-ping for the ICMP sweep, avahi-utils for avahi-browse/mDNS).
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends iputils-ping avahi-utils iproute2 \
