@@ -627,3 +627,49 @@ VIP access work. Fixed by setting `loadBalancer.mode: snat` again (bootstrap var
 rewrites the client source to the VIP, so replies arrive as `.23:53` and the netns
 un-masquerades them to `10.8.0.x`. The nft/guard work above is still kept as defense
 in depth for the host-masquerade layer.
+
+## The 2026-12-28 incident — named internal sites dead over the VPN; permanent pod-IP DNAT keeper
+
+**Symptom:** over the off-site VPN, every *named* internal site (`libreddit.jesseisageek.com`,
+`sonarr.jesseisageek.com`, …) fails — previously a silent hang, after the first fix attempt an
+instant "could not connect" (~50 ms) — while direct-IP LAN access (proxmox, llm-server, this
+box) and VPN DNS (`.10` Pi-hole) work fine. Full session record:
+[incidents/2026-12-28-vpn-vip-blackhole.md](incidents/2026-12-28-vpn-vip-blackhole.md).
+
+**What the captures proved (worker + controller, unfiltered):**
+
+1. DNS is not the problem: queried from the wg-easy pod (source `10.42.1.25` — exactly how the
+   phone's queries appear after `masq_post`), Pi-hole answers `libreddit → 192.168.1.24`,
+   `sonarr → 192.168.1.25`, rcode 0. The phone's client config is correct
+   (`AllowedIPs = 10.8.0.0/24, 192.168.1.0/24`, `DNS = 192.168.1.10`).
+2. The phone's TCP SYN to the VIPs *does* arrive at the wg-easy pod and is forwarded — but
+   forwarded, untranslated packets destined for the LBIPAM VIPs `.24`/`.25` vanish at the
+   worker's `from-veth` BPF hook (the November "blocker A" blackhole), still present on
+   Cilium 1.16.19 + `bpf-lb-mode: snat` for TCP to those VIPs. (Why UDP DNS to the `.23` VIP
+   survived is an open question; clients use `.10` anyway.)
+3. DNAT-to-NodePort (`.24:443 → 192.168.1.21:31101`) is **not** a viable workaround: the host
+   answers the phone's first SYN with an instant local RST (45 µs, `win 0`). The RST correlates
+   with the *shape* of iOS SYNs (ECE+CWR flags, `eol` option padding, wscale 6, mss 1380):
+   node-shaped SYNs to the same NodePort handshake fine (TLS-OK twice), iOS-shaped SYNs to
+   non-service destinations (`.10`, `.127:8443`) work fine. The NodePort/snat-mode LB path
+   rejects them; exact BPF mechanism unproven (raw-socket repro was inconclusive — the kernel
+   never emitted the crafted packets).
+
+**The fix that works:** DNAT the VIPs to the **backend pod IPs** inside the wg-easy pod netns
+(`192.168.1.24:443/80 → 10.42.0.223`, `.25 → 10.42.0.145`). The packets become plain
+pod→pod traffic (src masqueraded to the pod IP, dst pod-CIDR) which routes node-to-node
+normally; replies un-NAT in the netns and leave over `wg0` still sourced from the VIP, so
+client TLS/SNI stays consistent. Verified live 2026-12-28 (libreddit + sonarr load over VPN).
+
+**Permanent form (commit `acb26c2b`):** the postStart loop in the wg-easy StatefulSet now also
+runs `vipdnat.js` (ConfigMap `wg-easy-vipdnat`) every 5 s. It resolves the current ready
+endpoint IPs of `network/nginx-external-controller` + `network/nginx-internal-controller` from
+the Kubernetes Endpoints API (read-only ClusterRole `wg-easy-vipdnat-backend-reader`;
+`automountServiceAccountToken: true`) and rewrites the `ip vipdnat` prerouting chain only when
+rules are missing or stale — pod IPs rotate on reschedule, so hardcoding would silently rot
+(the November failure mode). Self-heal verified: flushing the chain live → rebuilt within one
+loop interval; steady state is a no-op.
+
+**Not covered (deliberately):** `.23` (k8s-gateway DNS) and `.26` (wg-easy UI LB) are *not*
+DNAT'd — VPN clients use `.10` for DNS and the UI via NodePort `:30201`; if a client ever needs
+`.23` DNS through the tunnel it would hit the same from-veth blackhole.
