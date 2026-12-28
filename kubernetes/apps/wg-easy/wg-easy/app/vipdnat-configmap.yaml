@@ -1,0 +1,141 @@
+---
+# VIP-DNAT keeper script for the wg-easy pod netns.
+#
+# Problem: forwarded tunnel traffic destined for the LBIPAM service VIPs
+# 192.168.1.24 / 192.168.1.25 (nginx-external / nginx-internal LoadBalancers)
+# is silently dropped at the worker node's from-veth BPF hook, so named
+# internal sites (libreddit, sonarr, ...) hang via the VPN while direct-IP
+# LAN access keeps working. (DNAT-to-NodePort is NOT an alternative: the
+# node's NodePort path RSTs iOS-shaped SYNs - ECN flags / option padding -
+# which is every phone's first packet; see the 2026-12-28 incident doc.)
+#
+# Fix: DNAT wg0 traffic for those VIPs to the *backend pod IPs* inside this
+# pod netns. The packets then become plain pod->pod traffic (source
+# masqueraded to the pod IP by masq_post, destination a pod-CIDR address)
+# which routes normally node-to-node; the reply un-NATs in this netns and
+# leaves over wg0 still sourced from the VIP, so client TLS/SNI stays
+# consistent.
+#
+# Backend pod IPs rotate on reschedule, so this script re-resolves them
+# from the Kubernetes Endpoints API on every invocation (the StatefulSet
+# postStart loop runs it every 5s) and rewrites the rule set only when it
+# is missing or stale. Requires: serviceAccountToken mounted (RBAC:
+# wg-easy-vipdnat-backend-reader), NET_ADMIN/privileged (already set).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wg-easy-vipdnat
+  namespace: wg-easy
+data:
+  vipdnat.js: |
+    "use strict";
+    // Invoked as: node /etc/wg-vip/vipdnat.js (every 5s from postStart).
+    const https = require("https");
+    const fs = require("fs");
+    const { execFileSync } = require("child_process");
+
+    const TOKEN_PATH = "/var/run/secrets/kubernetes.io/serviceaccount/token";
+    const CA_PATH = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt";
+    const LOG_PATH = "/tmp/vipdnat.log";
+    const API_HOST = "10.43.0.1"; // kubernetes default-service ClusterIP
+
+    // VIP -> backing service. Single-replica services: the first ready
+    // endpoint is used (no load balancing across replicas; if these ever
+    // scale out, extend PORTS/TARGETS handling below).
+    const TARGETS = [
+      { vip: "192.168.1.24", ns: "network", svc: "nginx-external-controller" },
+      { vip: "192.168.1.25", ns: "network", svc: "nginx-internal-controller" },
+    ];
+    const PORTS = [443, 80];
+
+    function log(msg) {
+      try { fs.appendFileSync(LOG_PATH, new Date().toISOString() + " " + msg + "\n"); } catch {}
+    }
+
+    function apiGet(path) {
+      return new Promise((resolve, reject) => {
+        const req = https.request(
+          {
+            host: API_HOST,
+            port: 443,
+            path,
+            method: "GET",
+            servername: "kubernetes",
+            ca: fs.readFileSync(CA_PATH),
+            headers: { Authorization: "Bearer " + fs.readFileSync(TOKEN_PATH, "utf8").trim() },
+            timeout: 5000,
+          },
+          (res) => {
+            let body = "";
+            res.on("data", (c) => (body += c));
+            res.on("end", () => resolve({ code: res.statusCode, body }));
+          }
+        );
+        req.on("error", reject);
+        req.on("timeout", () => req.destroy(new Error("api timeout")));
+        req.end();
+      });
+    }
+
+    function nft(args) {
+      try {
+        execFileSync("nft", args, { stdio: "ignore" });
+        return true;
+      } catch (e) {
+        log("nft failed: " + args.join(" ") + " :: " + e.message);
+        return false;
+      }
+    }
+
+    async function main() {
+      // Resolve current backend pod IPs (ready endpoints only).
+      const desired = [];
+      for (const t of TARGETS) {
+        const r = await apiGet("/api/v1/namespaces/" + t.ns + "/endpoints/" + t.svc);
+        if (r.code !== 200) throw new Error("endpoints " + t.ns + "/" + t.svc + ": HTTP " + r.code);
+        const ep = JSON.parse(r.body);
+        const ips = (ep.subsets || []).flatMap((s) => s.addresses || []).map((a) => a.ip);
+        if (!ips.length) throw new Error("no ready endpoints for " + t.svc);
+        desired.push({ vip: t.vip, pod: ips[0] });
+      }
+
+      // Desired rule set, in nft's canonical listing form, for the
+      // live-vs-desired comparison.
+      const want = [];
+      for (const d of desired)
+        for (const p of PORTS)
+          want.push({
+            vip: d.vip, pod: d.pod, port: p,
+            text: 'iifname "wg0" ip daddr ' + d.vip + " tcp dport " + p + " dnat to " + d.pod + ":" + p,
+          });
+
+      let live = "";
+      try {
+        live = execFileSync("nft", ["list", "chain", "ip", "vipdnat", "prerouting"], { encoding: "utf8" });
+      } catch {
+        live = ""; // table/chain missing -> full rewrite below
+      }
+      const missing = want.filter((w) => !live.includes(w.text));
+      if (!missing.length) return; // rules present and current
+
+      // (Re)write: ensure table+chain, then replace the rule set.
+      nft(["add", "table", "ip", "vipdnat"]);
+      nft([
+        "add", "chain", "ip", "vipdnat", "prerouting",
+        "{ type nat hook prerouting priority dstnat; policy accept; }",
+      ]);
+      nft(["flush", "chain", "ip", "vipdnat", "prerouting"]);
+      for (const w of want)
+        nft([
+          "add", "rule", "ip", "vipdnat", "prerouting",
+          "iifname", "wg0", "ip", "daddr", w.vip, "tcp", "dport", String(w.port),
+          "dnat", "to", w.pod + ":" + w.port,
+        ]);
+      log("vipdnat rewritten (" + missing.length + " rule(s) were missing/stale): " +
+          desired.map((d) => d.vip + "->" + d.pod).join(", "));
+    }
+
+    main().catch((e) => {
+      log("error: " + e.message);
+      process.exit(1);
+    });

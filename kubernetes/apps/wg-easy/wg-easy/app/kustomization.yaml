@@ -6,4 +6,6 @@ resources:
   - ./metrics-secret.sops.yaml
   - ./helmrelease.yaml
   - ./lb-service.yaml
+  - ./vipdnat-rbac.yaml
+  - ./vipdnat-configmap.yaml
   - ./statefulset.yaml

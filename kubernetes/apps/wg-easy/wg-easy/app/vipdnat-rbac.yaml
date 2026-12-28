@@ -1,0 +1,29 @@
+---
+# Read-only access for the wg-easy postStart VIP-DNAT keeper (vipdnat.js).
+# The keeper resolves the current backend pod IPs of the nginx LoadBalancer
+# services (LBIPAM VIPs 192.168.1.24 / 192.168.1.25) from the Kubernetes
+# Endpoints API so its DNAT targets survive backend pod reschedules.
+# ClusterRole (not Role) because the Flux Kustomization's targetNamespace
+# would otherwise rewrite a namespaced Role into the wg-easy namespace.
+# Read-only: get/list/watch on endpoints only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: wg-easy-vipdnat-backend-reader
+rules:
+  - apiGroups: [""]
+    resources: ["endpoints"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: wg-easy-vipdnat-backend-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: wg-easy-vipdnat-backend-reader
+subjects:
+  - kind: ServiceAccount
+    name: wg-easy
+    namespace: wg-easy
